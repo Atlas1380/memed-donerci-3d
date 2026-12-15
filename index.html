@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Memed'in Dönercisi 3D - Multiplayer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0d0907; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #f5ebe0; }
+    #game-canvas { display: block; width: 100vw; height: 100vh; }
+    #lobby { position: fixed; inset: 0; background: radial-gradient(circle at center, #2b140e 0%, #090504 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20; padding: 20px; }
+    .card { background: rgba(24, 14, 10, .92); border: 2px solid #8c2f1b; border-radius: 14px; padding: 24px; width: 100%; max-width: 420px; box-shadow: 0 0 35px rgba(217, 56, 30, .35); text-align: center; }
+    h1 { font-size: 1.8rem; color: #ff4d29; text-shadow: 0 0 12px rgba(255, 77, 41, .6); margin-bottom: 6px; }
+    .sub { font-size: .9rem; color: #cbbba0; margin-bottom: 18px; }
+    input { width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 8px; border: 1px solid #6b2b1d; background: #140b08; color: #fff; font-size: 1rem; text-align: center; outline: none; }
+    input:focus { border-color: #ff4d29; }
+    .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: .2s; margin-bottom: 10px; }
+    .btn-primary { background: #d9381e; color: #fff; }
+    .btn-primary:hover { background: #ff4d29; }
+    .btn-secondary { background: #3b231b; color: #f5ebe0; border: 1px solid #6b3e2e; }
+    .btn-secondary:hover { background: #523126; }
+    .divider { margin: 12px 0; font-size: .85rem; color: #8c7a6b; }
+    #status-msg { margin-top: 10px; font-size: .9rem; color: #ffb703; min-height: 20px; overflow-wrap: anywhere; }
+    #hud { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 10; }
+    #top-bar { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+    .hud-box { background: rgba(15, 9, 7, .8); border: 1px solid #6b2b1d; border-radius: 8px; padding: 8px 14px; pointer-events: auto; }
+    #room-badge { font-weight: bold; color: #ffb703; font-size: .95rem; cursor: pointer; }
+    #anger-wrap { width: 200px; }
+    #anger-label { font-size: .8rem; margin-bottom: 4px; display: flex; justify-content: space-between; }
+    #anger-bar-bg { width: 100%; height: 10px; background: #2b1812; border-radius: 5px; overflow: hidden; }
+    #anger-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #ff9f1c, #e71d36); transition: width .2s; }
+    #center-msg { position: absolute; top: 22%; left: 50%; transform: translateX(-50%); font-size: 1.2rem; font-weight: bold; color: #ff4d29; text-shadow: 0 2px 8px #000; text-align: center; pointer-events: none; width: min(90%, 500px); }
+    #action-prompt { position: absolute; bottom: 26%; left: 50%; transform: translateX(-50%); background: rgba(217, 56, 30, .9); color: #fff; padding: 10px 18px; border-radius: 20px; font-weight: bold; font-size: .95rem; display: none; pointer-events: auto; cursor: pointer; white-space: nowrap; }
+    #joystick-zone { position: absolute; bottom: 24px; left: 24px; width: 110px; height: 110px; background: rgba(255, 255, 255, .08); border: 2px solid rgba(255, 255, 255, .2); border-radius: 50%; pointer-events: auto; touch-action: none; }
+    #joystick-stick { position: absolute; top: 33px; left: 33px; width: 40px; height: 40px; background: rgba(255, 77, 41, .75); border-radius: 50%; }
+    #mobile-btns { position: absolute; bottom: 28px; right: 24px; display: flex; flex-direction: column; gap: 12px; pointer-events: auto; }
+    .m-btn { width: 68px; height: 68px; border-radius: 50%; border: 2px solid #ff4d29; background: rgba(25, 12, 9, .8); color: #fff; font-weight: bold; font-size: .85rem; display: flex; align-items: center; justify-content: center; text-align: center; touch-action: none; }
+    .m-btn:active { background: #d9381e; }
+    #end-screen { position: fixed; inset: 0; background: rgba(10, 3, 2, .92); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 30; text-align: center; padding: 20px; }
+    #end-title { font-size: 2.2rem; color: #ff4d29; margin-bottom: 10px; }
+    #end-desc { font-size: 1.1rem; color: #e0d3c5; margin-bottom: 20px; }
+    @media (max-width: 520px) { h1 { font-size: 1.5rem; } .card { padding: 20px; } #anger-wrap { width: 160px; } #joystick-zone { left: 14px; bottom: 14px; } #mobile-btns { right: 14px; bottom: 18px; } }
+  </style>
+</head>
+<body>
+  <div id="lobby">
+    <div class="card">
+      <h1>MEMED'İN DÖNERCİSİ 3D</h1>
+      <p class="sub">Maksimum 6 Gerçek Oyuncu • Oda Kodlu Multiplayer</p>
+      <input type="text" id="player-name" placeholder="Oyuncu Adın (örn: Verdy)" maxlength="14" autocomplete="nickname" />
+      <button class="btn btn-primary" id="btn-create">ODA KUR (HOST)</button>
+      <div class="divider">— VEYA ARKADAŞININ ODASINA KATIL —</div>
+      <input type="text" id="room-code-input" placeholder="5 Haneli Oda Kodu (örn: A7K9P)" maxlength="5" style="text-transform:uppercase;" />
+      <button class="btn btn-secondary" id="btn-join">ODAYA KATIL</button>
+      <div id="status-msg"></div>
+    </div>
+  </div>
+
+  <div id="hud">
+    <div id="top-bar">
+      <div class="hud-box">
+        <div id="room-badge" title="Kopyalamak için tıkla">ODA: ----- (1/6)</div>
+        <div id="players-list" style="font-size:.78rem;color:#cbbba0;margin-top:3px;"></div>
+      </div>
+      <div class="hud-box" id="anger-wrap">
+        <div id="anger-label"><span>MEMED ÖFKESİ</span><span id="anger-val">0%</span></div>
+        <div id="anger-bar-bg"><div id="anger-bar"></div></div>
+      </div>
+    </div>
+    <div id="center-msg">Tezgaha git ve Memed'den döner iste...</div>
+    <div id="action-prompt">[E] DÖNER İSTE</div>
+    <div id="joystick-zone"><div id="joystick-stick"></div></div>
+    <div id="mobile-btns">
+      <div class="m-btn" id="btn-interact">DÖNER<br>İSTE</div>
+      <div class="m-btn" id="btn-sprint">KOŞ</div>
+    </div>
+  </div>
+
+  <div id="end-screen">
+    <div id="end-title">YAKALANDIN!</div>
+    <div id="end-desc">Memed seni döner şişine geçirdi...</div>
+    <button class="btn btn-primary" style="max-width:220px;" onclick="location.reload()">TEKRAR OYNA</button>
+  </div>
+  <canvas id="game-canvas"></canvas>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <script>
+    "use strict";
+    const MAX_PLAYERS = 6;
+    const PLAYER_COLORS = [0x3a86ff, 0x06d6a0, 0xffbe0b, 0x8338ec, 0xff006e, 0xfb5607];
+    const $ = (id) => document.getElementById(id);
+    const statusMsg = $("status-msg");
+    const state = {
+      peer: null, isHost: false, roomCode: "", myId: "", myName: "Oyuncu",
+      connections: {}, hostConn: null, players: {}, meshes: {}, memed: { x: 0, z: -5.15, rotY: 0, anger: 0, chasing: false },
+      scene: null, camera: null, renderer: null, localMesh: null, memedMesh: null,
+      keys: {}, joystick: { x: 0, y: 0 }, sprinting: false, gameStarted: false,
+      lastMoveSent: 0, lastStateSent: 0, lastSimulation: 0, catchScreenShown: false,
+      local: { x: 0, z: 4, rotY: 0, alive: true, escaped: false, color: PLAYER_COLORS[0] }
+    };
+
+    function randomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      return Array.from({ length: 5 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    }
+    $("btn-create").onclick = () => {
+      if (!window.Peer) return showStatus("PeerJS yüklenemedi. İnternet bağlantını kontrol et.");
+      state.myName = $("player-name").value.trim().slice(0, 14) || "Usta1";
+      state.roomCode = randomCode();
+      state.isHost = true;
+      showStatus("Oda kuruluyor...");
+      initPeer("MEMED3D_" + state.roomCode);
+    };
+    $("btn-join").onclick = () => {
+      if (!window.Peer) return showStatus("PeerJS yüklenemedi. İnternet bağlantını kontrol et.");
+      const code = $("room-code-input").value.trim().toUpperCase();
+      if (!/^[A-Z0-9]{5}$/.test(code)) return showStatus("Lütfen 5 karakterli geçerli bir oda kodu gir.");
+      state.myName = $("player-name").value.trim().slice(0, 14) || "Müşteri";
+      state.roomCode = code;
+      state.isHost = false;
+      showStatus("Odaya bağlanılıyor: " + code + "...");
+      initPeer(null);
+    };
+    $("room-code-input").addEventListener("input", (event) => {
+      event.target.value = event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
+    });
+    function showStatus(text) { statusMsg.textContent = text; }
+
+    function initPeer(customId) {
+      try { state.peer = customId ? new Peer(customId) : new Peer(); }
+      catch (error) { showStatus("Peer bağlantısı başlatılamadı: " + error.message); return; }
+      state.peer.on("open", (id) => {
+        state.myId = id;
+        if (state.isHost) {
+          state.players[id] = newPlayer(state.myName, 0);
+          startGame();
+        } else {
+          state.hostConn = state.peer.connect("MEMED3D_" + state.roomCode, { reliable: true });
+          state.hostConn.on("open", () => state.hostConn.send({ type: "join", name: state.myName }));
+          state.hostConn.on("data", handleClientData);
+          state.hostConn.on("close", () => {
+            if (state.gameStarted) { alert("Oda kurucusu oyundan ayrıldı!"); location.reload(); }
+            else showStatus("Oda bağlantısı kapandı.");
+          });
+          setTimeout(() => {
+            if (!state.gameStarted) showStatus("Oda bulunamadı veya bağlantı zaman aşımına uğradı.");
+          }, 9000);
+        }
+      });
+      state.peer.on("error", (error) => {
+        const messages = { "unavailable-id": "Bu oda kodu kullanımda. Tekrar deneyin.", "peer-unavailable": "Oda bulunamadı. Kodu kontrol edin.", "network": "Ağ bağlantısı kurulamadı.", "server-error": "Peer sunucusuna ulaşılamadı." };
+        showStatus(messages[error.type] || ("Bağlantı hatası: " + error.type));
+      });
+      if (customId) {
+        state.peer.on("connection", (conn) => {
+          conn.on("data", (data) => handleHostData(conn, data));
+          conn.on("close", () => {
+            delete state.connections[conn.peer];
+            delete state.players[conn.peer];
+            removeRemoteMesh(conn.peer);
+            broadcastState();
+          });
+        });
+      }
+    }
+
+    function newPlayer(name, index) {
+      return { name: String(name || "Oyuncu").slice(0, 14), x: (Math.random() - .5) * 4, z: 4 + Math.random(), rotY: 0, color: PLAYER_COLORS[index % PLAYER_COLORS.length], alive: true, escaped: false };
+    }
+    function handleHostData(conn, data) {
+      if (!data || typeof data !== "object") return;
+      if (data.type === "join") {
+        if (Object.keys(state.players).length >= MAX_PLAYERS) {
+          conn.send({ type: "full" });
+          setTimeout(() => conn.close(), 300);
+          return;
+        }
+        state.connections[conn.peer] = conn;
+        state.players[conn.peer] = newPlayer(data.name, Object.keys(state.players).length);
+        conn.send({ type: "welcome", id: conn.peer, players: state.players, memed: state.memed });
+        broadcastState();
+      } else if (data.type === "move" && state.players[conn.peer]) {
+        const p = state.players[conn.peer];
+        p.x = clamp(Number(data.x) || 0, -8, 8);
+        p.z = clamp(Number(data.z) || 0, -5.65, 8);
+        p.rotY = Number(data.rotY) || 0;
+        p.alive = Boolean(data.alive);
+      } else if (data.type === "ask_doner" && state.players[conn.peer]?.alive) {
+        state.memed.anger = Math.min(100, state.memed.anger + 22);
+        state.memed.chasing = state.memed.anger >= 60;
+        $("center-msg").textContent = data.name + " döner istedi! Memed'in öfkesi arttı!";
+        setTimeout(() => { if (state.gameStarted) $("center-msg").textContent = state.memed.chasing ? "MEMED PEŞİNDE! KAÇ!" : "Tezgaha git ve Memed'den döner iste..."; }, 2200);
+      }
+    }
+    function handleClientData(data) {
+      if (!data || typeof data !== "object") return;
+      if (data.type === "full") {
+        showStatus("Oda dolu (en fazla 6 oyuncu).");
+        if (state.hostConn) state.hostConn.close();
+      } else if (data.type === "welcome") {
+        state.myId = data.id;
+        state.players = data.players || {};
+        state.memed = data.memed || state.memed;
+        state.local = { ...state.local, ...(state.players[state.myId] || {}) };
+        startGame();
+      } else if (data.type === "state") {
+        state.players = data.players || state.players;
+        state.memed = data.memed || state.memed;
+        updateWorldState();
+      }
+    }
+    function broadcastState() {
+      if (!state.isHost) return;
+      const packet = { type: "state", players: state.players, memed: state.memed };
+      Object.values(state.connections).forEach((conn) => { if (conn.open) conn.send(packet); });
+      updateWorldState();
+    }
+    function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+
+    function startGame() {
+      if (state.gameStarted) return;
+      if (!window.THREE) { showStatus("Three.js yüklenemedi. İnternet bağlantını kontrol et."); return; }
+      state.gameStarted = true;
+      $("lobby").style.display = "none";
+      $("hud").style.display = "block";
+      initWorld();
+      updateWorldState();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function initWorld() {
+      const T = THREE;
+      state.scene = new T.Scene();
+      state.scene.background = new T.Color(0x17100c);
+      state.scene.fog = new T.Fog(0x17100c, 18, 38);
+      state.camera = new T.PerspectiveCamera(60, innerWidth / innerHeight, .1, 100);
+      state.renderer = new T.WebGLRenderer({ canvas: $("game-canvas"), antialias: true });
+      state.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      state.renderer.setSize(innerWidth, innerHeight);
+      state.renderer.shadowMap.enabled = true;
+      state.renderer.shadowMap.type = T.PCFSoftShadowMap;
+      state.scene.add(new T.HemisphereLight(0xffdfbb, 0x382016, 1.25));
+      const lamp = new T.PointLight(0xff9b54, 2.2, 24);
+      lamp.position.set(0, 8, -2);
+      lamp.castShadow = true;
+      state.scene.add(lamp);
+      const floor = box(0, -.2, 0, 18, .4, 20, 0x463127);
+      floor.receiveShadow = true;
+      box(0, 5, -10, 18, 10, .3, 0x2a1711);
+      box(-9, 5, 0, .3, 10, 20, 0x321d15);
+      box(9, 5, 0, .3, 10, 20, 0x321d15);
+      box(0, 5, 10, 18, 10, .3, 0x321d15);
+      for (let x = -6; x <= 6; x += 3) box(x, .015, -2, .035, .02, 19, 0x5c4030);
+      box(0, 1.15, -7, 11, 1.3, 1.2, 0x6b2e1b);
+      box(0, 1.85, -7, 11.4, .14, 1.5, 0x29140e);
+      box(-6.3, 1.1, -7, .5, 2.2, 1.5, 0x9a4a25);
+      box(6.3, 1.1, -7, .5, 2.2, 1.5, 0x9a4a25);
+      box(-5.4, 3.8, -9.75, 4.3, 1.1, .12, 0x7d2819);
+      addTextSign();
+      addTable(-5.8, 2.2); addTable(5.8, 2.2);
+      state.memedMesh = makeCharacter(0xb33b24, true);
+      state.scene.add(state.memedMesh);
+      state.memedMesh.position.set(state.memed.x, 0, state.memed.z);
+      state.localMesh = makeCharacter(state.local.color || PLAYER_COLORS[0], false);
+      state.scene.add(state.localMesh);
+      window.addEventListener("resize", resizeGame);
+      setupControls();
+      $("room-badge").textContent = "ODA: " + state.roomCode + " (1/6)";
+      $("room-badge").onclick = async () => {
+        try { await navigator.clipboard.writeText(state.roomCode); $("room-badge").textContent = "KOD KOPYALANDI!"; setTimeout(updateHud, 1300); }
+        catch (_) { $("room-badge").textContent = "ODA KODU: " + state.roomCode; }
+      };
+    }
+    function box(x, y, z, sx, sy, sz, color) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshStandardMaterial({ color, roughness: .8 }));
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      state.scene.add(mesh);
+      return mesh;
+    }
+    function addTextSign() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1024; canvas.height = 256;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#35140e"; ctx.fillRect(0, 0, 1024, 256);
+      ctx.strokeStyle = "#ffb703"; ctx.lineWidth = 12; ctx.strokeRect(8, 8, 1008, 240);
+      ctx.fillStyle = "#ffcf70"; ctx.font = "bold 92px Segoe UI"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("MEMED'İN DÖNERCİSİ", 512, 132);
+      const texture = new THREE.CanvasTexture(canvas);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), new THREE.MeshBasicMaterial({ map: texture }));
+      sign.position.set(0, 4.3, -9.78);
+      state.scene.add(sign);
+    }
+    function addTable(x, z) {
+      box(x, 1.15, z, 2.2, .18, 1.4, 0x7b4328);
+      for (const dx of [-.85, .85]) for (const dz of [-.5, .5]) box(x + dx, .55, z + dz, .12, 1.1, .12, 0x382016);
+      box(x, .55, z + 1.05, 1.5, .12, .12, 0x382016);
+      for (const dx of [-.8, .8]) box(x + dx, .55, z + 1.38, .12, 1.1, .12, 0x382016);
+    }
+    function makeCharacter(color, isMemed) {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(.42, .5, 1.25, 12), new THREE.MeshStandardMaterial({ color, roughness: .7 }));
+      body.position.y = 1.05; body.castShadow = true; group.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(.38, 16, 12), new THREE.MeshStandardMaterial({ color: 0xe7b895, roughness: .8 }));
+      head.position.y = 1.95; head.castShadow = true; group.add(head);
+      const hat = new THREE.Mesh(new THREE.CylinderGeometry(.4, .4, .16, 16), new THREE.MeshStandardMaterial({ color: isMemed ? 0x21110d : 0xeee2cf }));
+      hat.position.y = 2.31; group.add(hat);
+      const legsMaterial = new THREE.MeshStandardMaterial({ color: 0x251d1a });
+      for (const x of [-.19, .19]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(.12, .14, .6, 8), legsMaterial);
+        leg.position.set(x, .32, 0); leg.castShadow = true; group.add(leg);
+      }
+      if (isMemed) {
+        const apron = new THREE.Mesh(new THREE.BoxGeometry(.64, .75, .08), new THREE.MeshStandardMaterial({ color: 0xf0dfc2 }));
+        apron.position.set(0, 1.12, -.37); group.add(apron);
+      }
+      return group;
+    }
+    function setupControls() {
+      window.addEventListener("keydown", (event) => {
+        state.keys[event.key.toLowerCase()] = true;
+        if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(event.key.toLowerCase())) event.preventDefault();
+        if (event.key.toLowerCase() === "e") requestDoner();
+      });
+      window.addEventListener("keyup", (event) => { state.keys[event.key.toLowerCase()] = false; });
+      $("action-prompt").onclick = requestDoner;
+      $("btn-interact").onpointerdown = (event) => { event.preventDefault(); requestDoner(); };
+      $("btn-sprint").onpointerdown = (event) => { event.preventDefault(); state.sprinting = true; };
+      ["pointerup", "pointercancel", "pointerleave"].forEach((name) => $("btn-sprint").addEventListener(name, () => { state.sprinting = false; }));
+      const zone = $("joystick-zone"), stick = $("joystick-stick");
+      const resetStick = () => { state.joystick.x = 0; state.joystick.y = 0; stick.style.transform = "translate(0,0)"; };
+      zone.addEventListener("pointerdown", (event) => { zone.setPointerCapture(event.pointerId); moveStick(event); });
+      zone.addEventListener("pointermove", (event) => { if (zone.hasPointerCapture(event.pointerId)) moveStick(event); });
+      zone.addEventListener("pointerup", resetStick);
+      zone.addEventListener("pointercancel", resetStick);
+      function moveStick(event) {
+        const rect = zone.getBoundingClientRect();
+        const dx = event.clientX - (rect.left + rect.width / 2), dy = event.clientY - (rect.top + rect.height / 2);
+        const length = Math.max(1, Math.hypot(dx, dy)), scale = Math.min(36, length) / length;
+        state.joystick.x = dx * scale / 36;
+        state.joystick.y = dy * scale / 36;
+        stick.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
+      }
+    }
+    function requestDoner() {
+      if (!state.gameStarted || !state.local.alive) return;
+      if (Math.hypot(state.local.x, state.local.z + 5.3) > 2.3) {
+        $("center-msg").textContent = "Döner istemek için tezgaha yaklaş!";
+        setTimeout(() => { if (state.gameStarted) $("center-msg").textContent = "Tezgaha git ve Memed'den döner iste..."; }, 1400);
+        return;
+      }
+      if (state.isHost) handleHostData({ peer: state.myId }, { type: "ask_doner", name: state.myName });
+      else if (state.hostConn?.open) state.hostConn.send({ type: "ask_doner", name: state.myName });
+    }
+    function resizeGame() {
+      if (!state.renderer) return;
+      state.camera.aspect = innerWidth / innerHeight;
+      state.camera.updateProjectionMatrix();
+      state.renderer.setSize(innerWidth, innerHeight);
+    }
+    function gameLoop(now) {
+      if (!state.gameStarted) return;
+      const dt = Math.min(.05, (now - (state.lastFrame || now)) / 1000);
+      state.lastFrame = now;
+      updatePlayer(dt);
+      updateGameWorld(now);
+      state.renderer.render(state.scene, state.camera);
+      requestAnimationFrame(gameLoop);
+    }
+    function updatePlayer(dt) {
+      const xInput = (state.keys.d || state.keys.arrowright ? 1 : 0) - (state.keys.a || state.keys.arrowleft ? 1 : 0) + state.joystick.x;
+      const zInput = (state.keys.s || state.keys.arrowdown ? 1 : 0) - (state.keys.w || state.keys.arrowup ? 1 : 0) + state.joystick.y;
+      const magnitude = Math.hypot(xInput, zInput);
+      if (magnitude > .1 && state.local.alive) {
+        const speed = state.sprinting || state.keys.shift ? 6.2 : 3.7;
+        const nx = xInput / Math.max(1, magnitude), nz = zInput / Math.max(1, magnitude);
+        state.local.x = clamp(state.local.x + nx * speed * dt, -8, 8);
+        state.local.z = clamp(state.local.z + nz * speed * dt, -5.55, 8);
+        state.local.rotY = Math.atan2(nx, nz);
+        state.localMesh.rotation.y = state.local.rotY;
+        state.localMesh.position.set(state.local.x, 0, state.local.z);
+      }
+      const nearCounter = Math.hypot(state.local.x, state.local.z + 5.3) < 2.3;
+      $("action-prompt").style.display = nearCounter && state.local.alive ? "block" : "none";
+      const target = new THREE.Vector3(state.local.x, 0, state.local.z);
+      state.camera.position.lerp(new THREE.Vector3(state.local.x, 7.2, state.local.z + 10), .08);
+      state.camera.lookAt(target.x, 1, target.z);
+      const time = performance.now();
+      if (!state.isHost && state.hostConn?.open && time - state.lastMoveSent > 70) {
+        state.hostConn.send({ type: "move", x: state.local.x, z: state.local.z, rotY: state.local.rotY, alive: state.local.alive });
+        state.lastMoveSent = time;
+      }
+      if (state.isHost && state.players[state.myId]) Object.assign(state.players[state.myId], state.local);
+    }
+    function updateGameWorld(now) {
+      if (state.isHost) {
+        const dt = Math.min(.1, (now - (state.lastSimulation || now)) / 1000);
+        state.lastSimulation = now;
+        if (state.memed.chasing) {
+          const targets = Object.entries(state.players).filter(([, p]) => p.alive);
+          if (targets.length) {
+            targets.sort((a, b) => distanceToMemed(a[1]) - distanceToMemed(b[1]));
+            const [id, target] = targets[0];
+            const dx = target.x - state.memed.x, dz = target.z - state.memed.z;
+            const dist = Math.max(.001, Math.hypot(dx, dz));
+            state.memed.x += dx / dist * 2.1 * dt;
+            state.memed.z += dz / dist * 2.1 * dt;
+            state.memed.rotY = Math.atan2(dx, dz);
+            if (dist < .9) {
+              target.alive = false;
+              if (id === state.myId) showEndScreen();
+              else if (state.connections[id]) state.connections[id].send({ type: "state", players: state.players, memed: state.memed });
+            }
+          }
+        }
+        if (now - state.lastStateSent > 100) {
+          broadcastState();
+          state.lastStateSent = now;
+        }
+      }
+      if (state.memedMesh) {
+        state.memedMesh.position.lerp(new THREE.Vector3(state.memed.x, 0, state.memed.z), .35);
+        state.memedMesh.rotation.y = state.memed.rotY || 0;
+      }
+      updateHud();
+      updateWorldState();
+    }
+    function distanceToMemed(player) { return Math.hypot(player.x - state.memed.x, player.z - state.memed.z); }
+    function updateWorldState() {
+      if (!state.scene || !state.players) return;
+      Object.entries(state.players).forEach(([id, player]) => {
+        if (id === state.myId) {
+          state.local.alive = player.alive;
+          if (!player.alive) showEndScreen();
+          return;
+        }
+        if (!state.meshes[id]) {
+          state.meshes[id] = makeCharacter(player.color || PLAYER_COLORS[1], false);
+          state.scene.add(state.meshes[id]);
+        }
+        const mesh = state.meshes[id];
+        mesh.position.lerp(new THREE.Vector3(player.x, 0, player.z), .35);
+        mesh.rotation.y = player.rotY || 0;
+      });
+      Object.keys(state.meshes).forEach((id) => { if (!state.players[id]) removeRemoteMesh(id); });
+    }
+    function removeRemoteMesh(id) {
+      const mesh = state.meshes[id];
+      if (mesh && state.scene) {
+        state.scene.remove(mesh);
+        mesh.traverse((child) => { if (child.geometry) child.geometry.dispose(); if (child.material) child.material.dispose(); });
+      }
+      delete state.meshes[id];
+    }
+    function updateHud() {
+      const count = Object.keys(state.players).length || 1;
+      $("room-badge").textContent = "ODA: " + state.roomCode + " (" + count + "/6)";
+      $("players-list").textContent = Object.values(state.players).map((p) => p.name + (p.alive ? "" : " (yakalandı)")).join(" • ");
+      $("anger-val").textContent = Math.round(state.memed.anger) + "%";
+      $("anger-bar").style.width = clamp(state.memed.anger, 0, 100) + "%";
+      if (state.memed.chasing && state.local.alive) $("center-msg").textContent = "MEMED PEŞİNDE! KAÇ!";
+    }
+    function showEndScreen() {
+      if (state.catchScreenShown) return;
+      state.catchScreenShown = true;
+      $("end-screen").style.display = "flex";
+    }
+  </script>
+</body>
+</html>
